@@ -1,0 +1,35 @@
+services:
+  installjail-sandbox:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: installjail-sandbox:latest
+    container_name: installjail-sandbox-dev
+
+    # Run as unprivileged non-root user (UID/GID 10001).
+    user: "10001:10001"
+
+    # Disable all network access by default to prevent exfiltration or C2 callbacks.
+    network_mode: "none"
+
+    # Drop all Linux capabilities and block privilege escalation.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    # Enforce strict CPU, memory, and process count limits.
+    cpus: 1.0
+    mem_limit: 512m
+    pids_limit: 64
+
+    # Read-only root filesystem with bounded writable tmpfs mounts.
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+      - /sandbox/work:rw,nosuid,nodev,size=128m
+      - /sandbox/telemetry:rw,noexec,nosuid,nodev,size=32m
+      - /home/sandbox:rw,nosuid,nodev,size=64m
+
+    # Never mount /var/run/docker.sock or sensitive host directories.
+    restart: "no"
