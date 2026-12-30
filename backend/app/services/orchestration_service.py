@@ -58,7 +58,13 @@ class Workers:
         try:
             with self.db.begin() as db:
                 if not transition(
-                    db, key, ["QUEUED"], status="RUNNING", progress=10, started_at=now()
+                    db,
+                    key,
+                    ["QUEUED"],
+                    direct_only=True,
+                    status="RUNNING",
+                    progress=10,
+                    started_at=now(),
                 ):
                     return
                 job = get(db, Job, key)
@@ -126,6 +132,7 @@ class Workers:
                     db,
                     key,
                     ["QUEUED", "RUNNING"],
+                    direct_only=True,
                     status="FAILED",
                     error="Worker failure",
                     completed_at=now(),

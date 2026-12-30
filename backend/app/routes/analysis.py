@@ -6,10 +6,22 @@ from ..database.repository import Database, get, page, result
 from ..models.analysis import Job
 from ..schemas.common import Limit, Offset
 from ..schemas.request import Create
-from ..schemas.response import JobInfo, Page, Unified
+from ..schemas.response import Accepted, JobInfo, JobStatus, Page, Unified
+from ..schemas.worker import Analyze
+from ..services import worker_service
 from ..services.analysis_service import cancel, create
 
 router = APIRouter()
+
+
+@router.post("/analyze", status_code=202, response_model=Accepted)
+def enqueue(body: Analyze, db: Database):
+    return worker_service.enqueue(db, body)
+
+
+@router.get("/jobs/{job_id}", response_model=JobStatus)
+def poll(job_id: UUID, request: Request, db: Database):
+    return worker_service.poll(db, request.app.state.config, job_id)
 
 
 @router.post("/analysis", status_code=202, response_model=JobInfo)

@@ -1,6 +1,6 @@
 from typing import Generic, TypeVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from .common import Behavior, Risk
 
@@ -18,11 +18,18 @@ class PackageInfo(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     package_id: str
     original_filename: str
-    file_size: int
-    sha256: str
+    file_size: int | None
+    sha256: str | None
     package_type: str
     uploaded_at: str
     status: str = "UPLOADED"
+
+    @model_validator(mode="after")
+    def registry_metadata(self):
+        if self.package_type == "npm":
+            self.file_size = self.sha256 = None
+            self.status = "REQUESTED"
+        return self
 
 
 class JobInfo(BaseModel):
@@ -55,6 +62,17 @@ class Unified(BaseModel):
     is_mock: bool
     created_at: str
     analysis_duration: float
+
+
+class Accepted(BaseModel):
+    job_id: str
+    status: str
+
+
+class JobStatus(Accepted):
+    progress: int
+    error: str | None
+    report: Unified | None
 
 
 class Health(BaseModel):

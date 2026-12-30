@@ -1,6 +1,6 @@
 ﻿# InstallJail API v1
 
-Use http://127.0.0.1:8000 locally. All identifiers are UUIDs except the sandbox's own run ID. Successful responses are JSON with HTTP 200 unless indicated. POST requests need Content-Length. The server returns X-Request-ID. Health is public. Supply Authorization with a Bearer token when API_TOKEN is configured. The two telemetry POSTs always require a separate TELEMETRY_TOKEN.
+Use http://127.0.0.1:8000 locally. All identifiers are UUIDs except the sandbox's own standalone run ID. Successful responses are JSON with HTTP 200 unless indicated. POST requests need Content-Length. The server returns X-Request-ID. Health is public. Supply Authorization with a Bearer token when API_TOKEN is configured. Worker routes use a separate Bearer secret from WORKER_TOKENS. TELEMETRY_TOKEN permits standalone callbacks only.
 
 ## REST
 
@@ -12,6 +12,8 @@ Use http://127.0.0.1:8000 locally. All identifiers are UUIDs except the sandbox'
 |POST|`/api/v1/packages/upload`|multipart file|PackageInfo, 201 new or 200 duplicate|
 |GET|`/api/v1/packages`|pagination|Page[PackageInfo]|
 |GET|`/api/v1/packages/{package_id}`|—|PackageInfo|
+|POST|`/api/v1/analyze`|Analyze|{job_id, status}, 202|
+|GET|`/api/v1/jobs/{job_id}`|—|JobStatus with nullable report|
 |POST|`/api/v1/analysis`|Create|JobInfo, 202|
 |GET|`/api/v1/analysis`|pagination|Page[JobInfo]|
 |GET|`/api/v1/analysis/{analysis_id}`|—|JobInfo|
@@ -23,10 +25,65 @@ Use http://127.0.0.1:8000 locally. All identifiers are UUIDs except the sandbox'
 |GET|`/api/v1/reports/{report_id}/download`|—|Unified JSON attachment|
 |GET|`/api/v1/sandbox/status`|—|{integration_mode}|
 |GET|`/api/v1/sandbox/{analysis_id}`|—|Behavior|
-|POST|`/api/v1/sandbox/results`|Execution|{receipt_id}, 201|
+|GET|`/api/v1/sandbox/jobs/next`|Worker Bearer|Assignment or 204 with no body|
+|POST|`/api/v1/sandbox/results`|WorkerExecution or standalone Execution|{receipt_id}, 201|
 |POST|`/api/v1/sandbox/events`|Events|{receipt_id}, 201|
 
 `GET /docs` opens Swagger UI, `GET /redoc` opens ReDoc and `GET /openapi.json` returns machine-readable schemas. In token mode use an authenticated client to fetch documentation.
+
+## Registry jobs
+
+`POST /api/v1/analyze` accepts only the following fields. The version defaults to `latest`.
+
+```json
+{"package_name":"express","version":"latest"}
+```
+
+Use lowercase unscoped or scoped names such as `@scope/pkg-name`, up to 214 characters. Each part allows ASCII lowercase letters, digits, hyphens, tildes, dots and underscores. A dot or underscore cannot start a part. The unscoped names `node_modules` and `favicon.ico` are reserved. Supply an exact SemVer including optional prerelease/build identifiers or a simple tag (lowercase letter followed by lowercase letters, digits, underscores or hyphens, excluding `x` and `v`). Versions are limited to 128 characters. Ranges, URLs, paths and commands are rejected. Registry availability is checked only by the worker.
+
+The 202 response contains a stable job ID, also used as analysis_id on the existing routes.
+
+```json
+{"job_id":"c63c60bd-23ce-4417-bb86-925319f45c49","status":"QUEUED"}
+```
+
+`GET /api/v1/jobs/{job_id}` works for both workflows. Poll while QUEUED or RUNNING. Progress for external jobs is 0 while queued, 10 on assignment and 100 when a report is published. On retry it returns to 0. Terminal jobs can have a null report, including cancellation and exhausted leases. Use the status to stop polling. Display error and any Unified report even for PARTIAL or FAILED. Poll and assignment responses carry `Cache-Control: no-store`.
+
+```json
+{"job_id":"c63c60bd-23ce-4417-bb86-925319f45c49","status":"RUNNING","progress":10,"error":null,"report":null}
+```
+
+### Worker requests
+
+Send `Authorization: Bearer <individual-worker-secret>` for claims, results and event batches. `GET /api/v1/sandbox/jobs/next` atomically claims the oldest queued registry job. It returns 204 when empty. Do not prefetch or cache this GET. A successful claim looks like this.
+
+```json
+{"job_id":"c63c60bd-23ce-4417-bb86-925319f45c49","package_name":"express","version":"latest"}
+```
+
+Echo the assignment's job_id in both job_id and run_id. The first assignment uses the public ID. Retries use fresh UUIDs, preventing earlier attempts from completing the new lease. The backend associates them with the original public job. Only the claiming credential can publish to a live RUNNING assignment. A stale or unknown ID returns 409 or 404, a different owner returns 403 and a repeat or conflicting submission returns 409. The first accepted result is final. A reported execution timeout is a terminal result. A missing callback is recovered on the next claim or expired job poll, up to WORKER_MAX_ATTEMPTS including the first claim.
+
+`POST /api/v1/sandbox/results` validates the executor's **WorkerExecution** payload. See OpenAPI for the nested schemas. This example shows a minimal command trace.
+
+```json
+{
+  "job_id":"c63c60bd-23ce-4417-bb86-925319f45c49",
+  "run_id":"c63c60bd-23ce-4417-bb86-925319f45c49",
+  "package_hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "package_path":"/tmp/fixture/pkg",
+  "azure_vm_id":null,"azure_region":null,
+  "started_at":"2026-12-24T10:00:00Z","completed_at":"2026-12-24T10:00:01Z",
+  "exit_code":0,"timed_out":false,"cleanup_ok":true,"error":null,
+  "cleanup":{"ok":true,"container_removed":true,"verified_gone":true,"temp_cleaned":true},
+  "summary":{"total_events":1,"suspicious_events":0,"pattern_count":0,"highest_severity":"info"},
+  "suspicious_patterns":[],
+  "events":[{"event_type":"command_execution","process":"npm","timestamp":"2026-12-24T10:00:00Z","severity":"info","details":{"command":"npm install","exit_code":0,"timed_out":false}}]
+}
+```
+
+The backend checks the hash format, timestamps, cleanup flags, event counts and highest severity across events and patterns. Allowed severities are info, low, medium, high and critical. Patterns contain pattern, severity, timestamp and description. High and critical events and correlated patterns become findings. Missing command evidence yields partial sandbox coverage. The callback path is never opened. Top-level host path, Azure fields and raw executor error text are excluded from the stored receipt. Separate `/sandbox/events` batches are standalone telemetry and cannot change a job.
+
+Registry rows have package_type `npm`, status `REQUESTED`, requested spec in original_filename, and null file_size and sha256. The Unified report's top-level sha256 is the worker-supplied extracted directory digest. Its sandbox integration mode is `worker`. The worker sends no manifest, so static analysis is unavailable and the overall assessment stays INCONCLUSIVE. Success yields PARTIAL, while execution failure, timeout or cleanup failure yields FAILED. Registry rows cannot be resubmitted through the direct upload analysis route.
 
 ## Types
 
@@ -40,14 +97,14 @@ Use http://127.0.0.1:8000 locally. All identifiers are UUIDs except the sandbox'
 
 ## Lifecycle and errors
 
-QUEUED → RUNNING → COMPLETED when both components succeed, PARTIAL when only some evidence is available, or FAILED when neither succeeds. Mock completion describes workflow completion only. Either active state can become CANCELLED. Cancellation wins if its database update commits before report publication. Interrupted jobs become FAILED on startup. Integration errors and timeouts are represented in the job and component results. A failed job may have a diagnostic report. Cancelled jobs have none.
+QUEUED → RUNNING → COMPLETED when both components succeed, PARTIAL when only some evidence is available, or FAILED when neither succeeds. Mock completion describes workflow completion only. Either active state can become CANCELLED. Cancellation wins if its database update commits before report publication. Interrupted direct jobs become FAILED on startup. External jobs keep their queue position or lease. Integration errors and timeouts are represented in the job and component results. A failed job may have a diagnostic report. Cancelled jobs have none.
 
 |HTTP|Meaning|
 |---|---|
 |400 / 415|Malformed archive or unsafe filename / unsupported extension|
-|401 / 403|Invalid credentials / telemetry disabled or origin denied|
+|401 / 403|Invalid credentials / wrong worker, telemetry disabled or origin denied|
 |404 / 405|Unknown resource / unsupported method|
-|409|Terminal cancellation or report unavailable|
+|409|Terminal cancellation, report unavailable, wrong processing mode or closed assignment|
 |411 / 413|Missing length / size limit exceeded|
 |422|Invalid ID, pagination, body or multipart field|
 |500 / 503|Internal failure / database failure or degraded readiness|

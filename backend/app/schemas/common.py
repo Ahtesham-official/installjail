@@ -26,6 +26,7 @@ class Risk(Component):
 
 
 class Behavior(Component):
+    integration_mode: Literal["mock", "real", "unavailable", "worker"]
     sandbox_job_id: str | None = None
     file_activity: list[dict] = []
     process_activity: list[dict] = []

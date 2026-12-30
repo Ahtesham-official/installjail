@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     api_token: SecretStr = SecretStr("")
     telemetry_token: SecretStr = SecretStr("")
+    worker_tokens: list[SecretStr] = []
+    worker_lease_seconds: PositiveInt = 300
+    worker_max_attempts: PositiveInt = 3
 
     @property
     def allowed_origins(self) -> list[str]:
