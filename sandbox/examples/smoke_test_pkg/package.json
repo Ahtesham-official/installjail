@@ -1,0 +1,8 @@
+{
+  "name": "installjail-smoke-test",
+  "version": "1.0.0",
+  "description": "Harmless synthetic smoke-test package for InstallJail sandbox verification",
+  "scripts": {
+    "postinstall": "cat /home/sandbox/.env >/dev/null 2>&1 || true; whoami"
+  }
+}
