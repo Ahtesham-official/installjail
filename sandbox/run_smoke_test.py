@@ -27,6 +27,8 @@ def main() -> int:
     print("Job ID:", report["job_id"])
     print("Exit code:", report["exit_code"])
     print("Cleanup OK:", report["cleanup_ok"])
+    if report.get("error"):
+        print("Error:", report["error"])
     print("Summary:", json.dumps(report["summary"], indent=2))
     print("Suspicious patterns:", json.dumps(report["suspicious_patterns"], indent=2))
     print(f"Full JSON log: sandbox/logs/{report['job_id']}.json")
