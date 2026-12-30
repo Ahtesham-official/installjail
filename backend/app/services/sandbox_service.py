@@ -25,15 +25,20 @@ def mode(c: Settings) -> Mode:
 
 
 def normalize(data: dict) -> Behavior:
-    run = Execution.model_validate(data, strict=True)
+    return behavior(Execution.model_validate(data, strict=True), "real")
+
+
+def behavior(run, integration_mode):
     status = (
         "timeout"
         if run.timed_out
         else "failed"
-        if run.error or run.exit_code or not run.cleanup_ok
+        if run.error is not None or run.exit_code or not run.cleanup_ok
         else "success"
     )
-    result = Behavior(status=status, integration_mode="real", sandbox_job_id=run.run_id)
+    result = Behavior(
+        status=status, integration_mode=integration_mode, sandbox_job_id=run.run_id
+    )
     if status != "success":
         result.warnings.append("Sandbox " + status)
     if not run.cleanup_ok:

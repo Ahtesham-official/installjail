@@ -16,7 +16,11 @@ def test_health(client):
             "sandbox": "mock",
             "version": "1.0.0",
         }
-    assert len(client.get("/openapi.json").json()["paths"]) == 18
+    paths = client.get("/openapi.json").json()["paths"]
+    assert len(paths) == 21
+    assert {
+        API + path for path in ("/analyze", "/sandbox/jobs/next", "/jobs/{job_id}")
+    } <= paths.keys()
 
 
 def test_cors(client):

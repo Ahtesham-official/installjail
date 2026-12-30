@@ -4,7 +4,7 @@ from fastapi import Depends, HTTPException, Request
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from ..models.analysis import Job
+from ..models.analysis import Job, WorkerTask
 from ..models.package import Package
 from ..models.report import Report
 from .database import now
@@ -51,18 +51,20 @@ def page(db, model, offset, limit):
     }
 
 
-def transition(db, key, states, **values):
-    return db.execute(
-        update(Job)
-        .where(Job.analysis_id == key, Job.status.in_(states))
-        .values(**values)
-    ).rowcount
+def transition(db, key, states, *, direct_only=False, **values):
+    statement = update(Job).where(Job.analysis_id == key, Job.status.in_(states))
+    if direct_only:
+        statement = statement.where(
+            Job.analysis_id.not_in(select(WorkerTask.analysis_id))
+        )
+    return db.execute(statement.values(**values)).rowcount
 
 
 def recover(db):
     db.execute(
         update(Job)
         .where(Job.status.in_(["RUNNING", "QUEUED"]))
+        .where(Job.analysis_id.not_in(select(WorkerTask.analysis_id)))
         .values(status="FAILED", error="Worker interrupted", completed_at=now())
     )
 

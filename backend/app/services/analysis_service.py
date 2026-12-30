@@ -9,6 +9,8 @@ from ..models.package import Package
 def create(workers, key):
     with workers.db.begin() as db:
         package = get(db, Package, key)
+        if package.package_type == "npm":
+            raise HTTPException(409, "Registry packages must use /api/v1/analyze")
         job = add(
             db, Job(package_id=package.package_id, integration_modes=workers.modes)
         )

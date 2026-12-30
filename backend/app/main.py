@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import secrets
 import sys
@@ -23,6 +24,15 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))
 def create_app(c=None):
     c = c or Settings()
     token = c.api_token.get_secret_value()
+    telemetry = c.telemetry_token.get_secret_value()
+    workers = {}
+    for secret in c.worker_tokens:
+        value = secret.get_secret_value()
+        if not value.strip() or value in (token, telemetry) or value in workers:
+            raise ValueError(
+                "Worker tokens must be nonempty, unique and separate from API and telemetry tokens"
+            )
+        workers[value] = hashlib.sha256(value.encode()).hexdigest()
     origins = c.allowed_origins
     if c.app_host not in ("127.0.0.1", "localhost", "::1") and not token:
         raise ValueError("API_TOKEN required for remote access")
@@ -58,14 +68,29 @@ def create_app(c=None):
             and request.client.host not in ("127.0.0.1", "::1", "testclient")
         ):
             return error(request, 403, "Loopback only")
-        if path.rstrip("/") in ("/api/v1/sandbox/results", "/api/v1/sandbox/events"):
-            required = c.telemetry_token.get_secret_value()
-            if not required:
+        sandbox_path = path.rstrip("/")
+        claim = sandbox_path == "/api/v1/sandbox/jobs/next"
+        auth = request.headers.get("authorization", "").encode()
+        request.state.worker = None
+        if claim or sandbox_path in (
+            "/api/v1/sandbox/results",
+            "/api/v1/sandbox/events",
+        ):
+            for secret, identity in workers.items():
+                if secrets.compare_digest(auth, ("Bearer " + secret).encode()):
+                    request.state.worker = identity
+            if request.state.worker:
+                required = ""
+            elif claim or not telemetry:
+                if workers or claim:
+                    return error(request, 401, "Worker authentication required")
                 return error(request, 403, "Telemetry disabled")
+            else:
+                required = telemetry
         elif path in ("/health", "/api/v1/health", "/api/v1/health/ready"):
             required = ""
         if required and not secrets.compare_digest(
-            request.headers.get("authorization", "").encode(),
+            auth,
             ("Bearer " + required).encode(),
         ):
             return error(request, 401, "Unauthorized")
@@ -83,6 +108,8 @@ def create_app(c=None):
             logger.exception("request failed %s", request.state.id)
             return error(request, 500, "Internal error")
         response.headers["X-Request-ID"] = request.state.id
+        if claim or path.startswith("/api/v1/jobs/"):
+            response.headers["Cache-Control"] = "no-store"
         logger.info("%s %s %s", request.state.id, request.method, response.status_code)
         return response
 
