@@ -201,11 +201,17 @@ class SandboxLauncher:
         if self.config.read_only:
             args.append("--read-only")
 
+        uid_gid = ""
+        if ":" in self.config.user:
+            uid, gid = self.config.user.split(":", 1)
+            if uid.isdigit() and gid.isdigit():
+                uid_gid = f",uid={uid},gid={gid}"
+
         for tmpfs_spec in (
-            "/tmp:rw,noexec,nosuid,nodev,size=64m",
-            "/sandbox/work:rw,nosuid,nodev,size=128m",
-            "/sandbox/telemetry:rw,noexec,nosuid,nodev,size=32m",
-            "/home/sandbox:rw,nosuid,nodev,size=64m",
+            f"/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777{uid_gid}",
+            f"/sandbox/work:rw,nosuid,nodev,size=128m,mode=0755{uid_gid}",
+            f"/sandbox/telemetry:rw,noexec,nosuid,nodev,size=32m,mode=0755{uid_gid}",
+            f"/home/sandbox:rw,nosuid,nodev,size=64m,mode=0755{uid_gid}",
         ):
             args.extend(["--tmpfs", tmpfs_spec])
 
