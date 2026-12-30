@@ -18,10 +18,18 @@ services:
     security_opt:
       - no-new-privileges:true
 
-    # Enforce strict CPU, memory, and process count limits.
+    # Enforce strict Azure CPU, memory, swap, ulimit, and process count limits.
     cpus: 1.0
     mem_limit: 512m
+    memswap_limit: 512m
     pids_limit: 64
+    ulimits:
+      nofile:
+        soft: 1024
+        hard: 1024
+
+    labels:
+      installjail.managed: "true"
 
     # Read-only root filesystem with bounded writable tmpfs mounts.
     read_only: true
