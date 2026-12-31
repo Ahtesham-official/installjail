@@ -24,7 +24,11 @@ class Settings(BaseSettings):
     max_expanded_mb: PositiveInt = 64
     max_entries: PositiveInt = 1000
     allowed_extensions: list[str] = ["package.json", ".zip", ".whl", ".tgz", ".tar.gz"]
-    cors_origins: list[str] = ["http://localhost:5173", "http://localhost:3000"]
+    cors_origins: list[str] = [
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "https://installjail-4duv.vercel.app",
+    ]
     risk_engine_mode: Mode = "mock"
     sandbox_mode: Mode = "mock"
     analysis_timeout_seconds: PositiveFloat = 90
