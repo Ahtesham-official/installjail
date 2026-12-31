@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { createAnalysisApi, isActive } from '../services/analysisApi.js'
+import { createAnalysisApi, isActive, MVP_API_TOKEN } from '../services/analysisApi.js'
 
 const AnalysisContext = createContext(null)
 
@@ -94,6 +94,14 @@ export function useAnalysis() {
 
 export function ApiAccess() {
   const { api, connect, disconnect, pending, error } = useAnalysis()
+  const connectRef = useRef(connect)
+  const autoStarted = useRef(false)
+  useEffect(() => { connectRef.current = connect })
+  useEffect(() => {
+    if (api || pending || autoStarted.current || !MVP_API_TOKEN) return
+    autoStarted.current = true
+    connectRef.current(MVP_API_TOKEN)
+  }, [api, pending])
   if (!window.isSecureContext) {
     return <p role="alert" className="mb-4 text-sm text-[#965f50]">Open InstallJail over HTTPS or on localhost to enter an API token.</p>
   }
@@ -119,7 +127,11 @@ export function ApiAccess() {
         className="min-w-0 flex-1 rounded-md border border-[#d6dbd2] p-3" placeholder="Render API_TOKEN" />
       <button disabled={!!pending} className="primary-action rounded-md px-4 py-3 font-bold">{pending || 'Connect'}</button>
     </div>
-    <p className="mt-2">Use the API credential for installjail.onrender.com. Keep worker tokens private. Reloading clears access.</p>
+    <p className="mt-2">
+      {MVP_API_TOKEN
+        ? 'MVP uses the bundled API token. Paste another token to override. Reloading clears access.'
+        : 'Use the API credential for installjail.onrender.com. Keep worker tokens private. Reloading clears access.'}
+    </p>
     {error && <p role="alert" className="mt-2 text-[#965f50]">{error}</p>}
   </form>
 }
