@@ -1,10 +1,12 @@
 import { useRef } from 'react'
+import { ApiAccess, useAnalysis } from '../context/AnalysisContext.jsx'
 import Sidebar from './Sidebar.jsx'
 import Icon from './Icon.jsx'
 import AppLink from './AppLink.jsx'
 import useGsapPageEntrance from '../hooks/useGsapPageEntrance.js'
 
 export default function AppShell({ currentPath, onNavigate, onBack, children }) {
+  const { api, job } = useAnalysis()
   const pageContentRef = useRef(null)
   useGsapPageEntrance(pageContentRef, currentPath)
 
@@ -21,14 +23,15 @@ export default function AppShell({ currentPath, onNavigate, onBack, children }) 
             <div className="flex items-center gap-3">
               {currentPath !== '/' && <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 rounded-lg border border-[#d8ddd5] bg-[var(--ij-paper)] px-3 py-2 text-xs font-semibold text-[#46594A] hover:bg-[var(--ij-cream)]"><Icon name="back" className="h-4 w-4" /> Back</button>}
               <AppLink to="/analyze" onNavigate={onNavigate} className="primary-action hidden rounded-lg px-3.5 py-2 text-xs font-semibold sm:inline-flex">New analysis</AppLink>
-              <span className="hidden rounded-md border border-[#d8ddd5] bg-[#f1eee6] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#536653] lg:inline-flex">Frontend preview</span>
+              <span className="hidden rounded-md border border-[#d8ddd5] bg-[#f1eee6] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#536653] lg:inline-flex">{job?.status || (api ? 'Connected' : 'API access required')}</span>
             </div>
           </header>
           <div ref={pageContentRef} key={currentPath} className="page-enter mx-auto w-full max-w-[1440px] px-5 py-7 sm:px-8 sm:py-9 lg:px-12">
+            {currentPath !== '/' && <ApiAccess />}
             {children}
             <footer className="mt-10 flex flex-col gap-1 border-t border-[#e8e5de] py-5 text-[11px] text-[#929791] sm:flex-row sm:items-center sm:justify-between">
               <span className="font-semibold text-[#526653]">InstallJail · npm package security</span>
-              <span className="text-[#626d64]">Analysis and reports require the team MVP server.</span>
+              <span className="text-[#626d64]">installjail.onrender.com</span>
             </footer>
           </div>
         </main>

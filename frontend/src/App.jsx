@@ -8,7 +8,7 @@ import FindingsPage from './pages/FindingsPage.jsx'
 import ReportPage from './pages/ReportPage.jsx'
 import HistoryPage from './pages/HistoryPage.jsx'
 import ComparePage from './pages/ComparePage.jsx'
-import { DemoReportProvider } from './context/DemoReportContext.jsx'
+import { AnalysisProvider } from './context/AnalysisContext.jsx'
 
 function normalizePath(pathname) {
   if (!pathname || pathname === '/') return '/'
@@ -83,9 +83,9 @@ function App() {
   }
 
   return (
-    <DemoReportProvider>
+    <AnalysisProvider>
       <AppShell currentPath={path} onNavigate={navigate} onBack={goBack}>{page}</AppShell>
-    </DemoReportProvider>
+    </AnalysisProvider>
   )
 }
 
