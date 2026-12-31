@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import tempfile
 import time
 import urllib.error
@@ -94,9 +95,21 @@ class SandboxWorker:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run the InstallJail sandbox queue worker.")
-    parser.add_argument("--backend-url", required=True, help="FastAPI backend base URL.")
-    parser.add_argument("--api-key", default=None, help="Optional Bearer token for backend auth.")
-    parser.add_argument("--runtime", default=None, help="Optional Docker runtime (e.g. 'runsc').")
+    parser.add_argument(
+        "--backend-url",
+        default=os.environ.get("INSTALLJAIL_BACKEND_URL", "http://127.0.0.1:8000"),
+        help="FastAPI backend base URL (or set INSTALLJAIL_BACKEND_URL).",
+    )
+    parser.add_argument(
+        "--api-key",
+        default=os.environ.get("INSTALLJAIL_API_KEY"),
+        help="Bearer token matching backend WORKER_TOKENS (or set INSTALLJAIL_API_KEY).",
+    )
+    parser.add_argument(
+        "--runtime",
+        default=os.environ.get("INSTALLJAIL_RUNTIME") or None,
+        help="Optional Docker runtime (e.g. 'runsc' for gVisor).",
+    )
     parser.add_argument("--poll-interval", type=float, default=3.0, help="Seconds between polls.")
     args = parser.parse_args()
 
