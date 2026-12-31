@@ -19,14 +19,13 @@ export default function FileSelection({ files, onFilesSelected, onRemoveFile, di
         className={`upload-zone mt-2 flex min-h-40 flex-col items-center justify-center rounded-lg border border-dashed px-5 py-6 text-center ${isDragging ? 'ring-4 ring-[#dce6d7]' : ''} ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
       >
         <span className="grid h-11 w-11 place-items-center rounded-md bg-[#354B3D] text-[#F8F6F1] shadow-sm"><Icon name="upload" className="h-5 w-5" /></span>
-        <span className="mt-3 text-sm font-bold text-[#354B3D]">Choose package files</span>
-        <span className="mt-1 text-xs text-[#5f6c60]">package.json, package-lock.json, ZIP, TGZ or TAR.GZ</span>
+        <span className="mt-3 text-sm font-bold text-[#354B3D]">Choose one package file</span>
+        <span className="mt-1 text-xs text-[#5f6c60]">package.json, WHL, ZIP, TGZ or TAR.GZ</span>
         <span className="mt-3 rounded-full border border-[#d8dfd3] bg-white/70 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-[#64745f]">Select files from this device</span>
         <input
           id="package-files"
           type="file"
-          accept=".json,.zip,.tgz,.tar.gz,application/json,application/zip,application/gzip"
-          multiple
+          accept=".json,.whl,.zip,.tgz,.tar.gz,application/json,application/zip,application/gzip"
           disabled={disabled}
           className="sr-only"
           onChange={(event) => {
@@ -35,7 +34,7 @@ export default function FileSelection({ files, onFilesSelected, onRemoveFile, di
           }}
         />
       </label>
-      <p className="mt-2 text-[10px] leading-5 text-[#68746a]">Files are selected locally for this UI preview. They are not uploaded, opened or executed.</p>
+      <p className="mt-2 text-[10px] leading-5 text-[#68746a]">Analyze Package sends this file to installjail.onrender.com. Remove secrets before uploading.</p>
       {fileError && <p className="mt-2 text-xs font-medium text-[#965f50]" role="alert">{fileError}</p>}
       {files.length > 0 && (
         <ul className="mt-3 space-y-2" aria-label="Selected package files">

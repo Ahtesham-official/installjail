@@ -70,8 +70,8 @@ export default function Sidebar({ currentPath, onNavigate }) {
         })}
       </nav>
       <div className="sidebar-status mt-5 hidden rounded-lg border p-3.5 md:mt-auto md:block">
-        <div className="sidebar-status-title flex items-center gap-2 text-xs font-bold"><span className="h-1.5 w-1.5 rounded-full bg-[#536B54]" /> MVP server not connected</div>
-        <p className="sidebar-status-copy mt-2 text-[11px] leading-5">Analysis pages are ready for the team API contract.</p>
+        <div className="sidebar-status-title flex items-center gap-2 text-xs font-bold"><span className="h-1.5 w-1.5 rounded-full bg-[#536B54]" /> InstallJail API</div>
+        <p className="sidebar-status-copy mt-2 text-[11px] leading-5">installjail.onrender.com</p>
       </div>
     </aside>
   )

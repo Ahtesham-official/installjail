@@ -23,7 +23,7 @@ export default function WelcomePage({ onNavigate }) {
             <p data-gsap-supporting className="mt-5 max-w-xl text-[14px] leading-7 text-[#D7DED5] sm:text-[15px]">Review npm dependency vulnerabilities and suspicious install-script signals in one focused workspace, with clear context for what to do next.</p>
             <div data-gsap-cta className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <AppLink to="/analyze" onNavigate={onNavigate} className="primary-action inline-flex h-12 items-center justify-center gap-2 rounded-md px-5 text-sm font-bold">Start package review <Icon name="arrow" className="h-4 w-4" /></AppLink>
-              <span className="text-[11px] font-medium text-[#C2CDC1]">Frontend preview · analysis service not connected</span>
+              <span className="text-[11px] font-medium text-[#C2CDC1]">npm registry or file upload</span>
             </div>
           </div>
           <div className="home-brand-panel relative z-[1] justify-self-stretch rounded-[14px] border p-5 sm:p-6">
@@ -40,7 +40,7 @@ export default function WelcomePage({ onNavigate }) {
       </section>
 
       <section className="mt-10" aria-labelledby="capabilities-title">
-        <PageHeading eyebrow="Built for a clearer review" title="Security context, organized." description="A structured workspace for package metadata, security signals and next steps. The interface is not connected to the MVP server yet." />
+        <PageHeading eyebrow="Built for a clearer review" title="Security context, organized." description="A structured workspace for package metadata, security signals and next steps." />
         <div className="grid gap-3 md:grid-cols-3">
           {capabilities.map((item) => (
             <Panel key={item.title} data-gsap-reveal className="capability-panel !p-5 sm:!p-6">

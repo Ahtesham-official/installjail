@@ -1,36 +1,41 @@
-import DemoReportSelector from '../components/results/DemoReportSelector.jsx'
-import DependencyTable from '../components/results/DependencyTable.jsx'
-import RecommendationsList from '../components/results/RecommendationsList.jsx'
-import { EmptyReportState, IncompleteReportNotice, LoadingReportState, SampleDataNote } from '../components/results/ReportState.jsx'
-import ScriptFindings from '../components/results/ScriptFindings.jsx'
-import VulnerabilityFindings from '../components/results/VulnerabilityFindings.jsx'
+import { useState } from 'react'
 import PageHeading from '../components/PageHeading.jsx'
-import { useDemoReport } from '../context/DemoReportContext.jsx'
+import Panel from '../components/Panel.jsx'
+import ReportState from '../components/results/ReportState.jsx'
+import { findingTitle } from '../utils/report.js'
+
+function Evidence({ label, data }) {
+  return <details className="mt-3 rounded-md border border-[#e5e4dc] bg-[#fffdf9] p-3 text-xs">
+    <summary className="cursor-pointer break-words font-bold text-[#354B3D]">{label}</summary>
+    <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-all">{JSON.stringify(data, null, 2)}</pre>
+  </details>
+}
 
 export default function FindingsPage() {
-  const { report, isLoadingPreview, isEmptyPreview } = useDemoReport()
-
-  return (
-    <>
-      <PageHeading eyebrow="Analysis results" title="Detailed findings" description="Explore vulnerabilities, script signals, dependencies and recommendations from the selected fictional report." action={<DemoReportSelector />} />
-      {!report && (isLoadingPreview ? <LoadingReportState /> : isEmptyPreview ? <EmptyReportState title="No demonstration report selected">Choose a report above to preview detailed findings. No real analysis has been run.</EmptyReportState> : null)}
-      {report && <>
-        <div className="flex flex-wrap items-center justify-between gap-3"><SampleDataNote /><span className="text-[11px] font-semibold text-[#46594A]">{report.package.name} · v{report.package.version} · {report.analysis.status} sample</span></div>
-        <IncompleteReportNotice report={report} />
-        <section data-gsap-reveal className="result-masthead mt-4 grid gap-4 rounded-md px-4 py-4 sm:grid-cols-[minmax(0,1fr)_repeat(3,minmax(90px,auto))] sm:items-center sm:px-5">
-          <div><p className="text-[9px] font-bold uppercase tracking-[0.17em] text-[#71866D]">Selected report · demonstration data</p><h2 className="mt-1 break-all text-lg font-bold tracking-tight text-[#26382E]">{report.package.name}</h2><p className="mt-1 text-[11px] capitalize text-[#626d64]">{report.analysis.status} analysis · {report.risk.level_label} classification</p></div>
-          <div><p className="text-[9px] font-bold uppercase tracking-wider text-[#68746a]">Vulnerabilities</p><p className="mt-1 text-xl font-semibold tabular-nums text-[#26382E]">{report.vulnerabilities.count}</p></div>
-          <div><p className="text-[9px] font-bold uppercase tracking-wider text-[#68746a]">Script signals</p><p className="mt-1 text-xl font-semibold tabular-nums text-[#26382E]">{report.suspicious_scripts.count}</p></div>
-          <div><p className="text-[9px] font-bold uppercase tracking-wider text-[#68746a]">Dependencies</p><p className="mt-1 text-xl font-semibold tabular-nums text-[#26382E]">{report.dependencies.counts.total}</p></div>
-        </section>
-        <div className="mt-5 space-y-4">
-          <VulnerabilityFindings vulnerabilities={report.vulnerabilities.vulnerabilities} />
-          <ScriptFindings findings={report.suspicious_scripts.findings} />
-          <DependencyTable report={report} />
-          <RecommendationsList report={report} />
-        </div>
-        <p className="mt-4 text-[11px] leading-5 text-[#929791]">Every item on this page is demonstration data, not a scan result for a real npm package.</p>
-      </>}
-    </>
-  )
+  const [query, setQuery] = useState('')
+  return <>
+    <PageHeading eyebrow="Analysis results" title="Detailed findings" description="Inspect static and runtime evidence from the selected job." />
+    <ReportState>{(_, { findings, risk, sandbox, runtime, recommendations }) => {
+      const matches = findings.filter(item => JSON.stringify(item).toLowerCase().includes(query.toLowerCase()))
+      return <div className="space-y-4">
+        <Panel>
+          <h2 className="font-bold">Findings ({findings.length})</h2>
+          <input type="search" aria-label="Search findings" placeholder="Filter by severity, script or event" value={query} onChange={event => setQuery(event.target.value)} className="mt-3 w-full rounded-md border border-[#d6dbd2] p-3 text-sm" />
+          {matches.map((item, i) => <Evidence key={i} label={String(item.severity || 'unknown') + ' · ' + findingTitle(item)} data={item} />)}
+          {!matches.length && <p className="mt-3 text-xs">{findings.length ? 'No matches.' : 'No findings reported. This does not establish package safety.'}</p>}
+        </Panel>
+        <Panel>
+          <h2 className="font-bold">Analysis evidence</h2>
+          {risk.integration_mode === 'real' && <Evidence label="Risk engine evidence" data={risk.evidence} />}
+          {runtime && ['file_activity', 'process_activity', 'network_activity'].map(key =>
+            <Evidence key={key} label={key.replace('_', ' ') + ' (' + sandbox[key].length + ')'} data={sandbox[key]} />)}
+          {!runtime && <p className="mt-3 text-xs">No runtime evidence available.</p>}
+        </Panel>
+        <Panel><h2 className="font-bold">Security recommendations</h2>
+          {recommendations.map((item, i) => <p className="mt-3 text-sm" key={i}>{item}</p>)}
+          {!recommendations.length && <p className="mt-3 text-xs">No recommendations returned.</p>}
+        </Panel>
+      </div>
+    }}</ReportState>
+  </>
 }

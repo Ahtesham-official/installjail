@@ -1,16 +1,12 @@
-# React + Vite
+# InstallJail frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Run `npm ci` and `npm run dev` from this directory with a supported Node.js installation. Open `http://localhost:5173`. Run `node --test analysis.test.js` for client tests and `npm run build` for production. The production host must serve index.html for application routes and its exact HTTPS origin must be allowed by the Render backend.
 
-Currently, two official plugins are available:
+## Using the API
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Open New analysis and connect with the deployed backend's **API_TOKEN**. The client sends it as a Bearer credential only to https://installjail.onrender.com/api/v1. Reload or disconnect to clear it. Keep worker credentials on workers and avoid putting secrets in Vite environment variables.
+2. Submit one npm name with an optional tag or exact version, or upload one supported file. Uploads send the file to Render. Registry jobs wait for a separate worker.
+3. Open the report when available. History can resume tracking a recent job after a reload. Stopping tracking leaves the server job running. Partial and failed jobs can include reports.
+4. Check the integration modes, warnings and overall assessment. Mock components supply no live evidence. The original JSON preserves the server response.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Only use this client with trusted operators who are authorized to access the shared API and job history. For a public interface, keep the shared credential in an authenticated server-side proxy.
