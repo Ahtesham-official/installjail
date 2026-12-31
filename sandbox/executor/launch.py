@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import subprocess
+import tarfile
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -199,11 +201,17 @@ class SandboxLauncher:
         if self.config.read_only:
             args.append("--read-only")
 
+        uid_gid = ""
+        if ":" in self.config.user:
+            uid, gid = self.config.user.split(":", 1)
+            if uid.isdigit() and gid.isdigit():
+                uid_gid = f",uid={uid},gid={gid}"
+
         for tmpfs_spec in (
-            "/tmp:rw,noexec,nosuid,nodev,size=64m",
-            "/sandbox/work:rw,nosuid,nodev,size=128m",
-            "/sandbox/telemetry:rw,noexec,nosuid,nodev,size=32m",
-            "/home/sandbox:rw,nosuid,nodev,size=64m",
+            f"/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777{uid_gid}",
+            f"/sandbox/work:rw,nosuid,nodev,size=128m,mode=0755{uid_gid}",
+            f"/sandbox/telemetry:rw,noexec,nosuid,nodev,size=32m,mode=0755{uid_gid}",
+            f"/home/sandbox:rw,nosuid,nodev,size=64m,mode=0755{uid_gid}",
         ):
             args.extend(["--tmpfs", tmpfs_spec])
 
@@ -269,7 +277,61 @@ class SandboxLauncher:
         return self._run(args, timeout)
 
     def copy_to_container(self, container_id: str, local_path: str, container_path: str) -> None:
-        """Copy a local file or directory into the sandbox container."""
+        """Copy a local file or directory into the sandbox container.
+
+        When `--read-only` is enabled, `docker cp` fails on tmpfs mounts because it
+        checks the rootfs. For real Docker runs, stream via `docker exec -i` into
+        the writable tmpfs mount instead.
+        """
+        if self.config.read_only and self._run is _default_command_runner:
+            src = Path(local_path)
+            if src.is_dir():
+                buf = io.BytesIO()
+                with tarfile.open(fileobj=buf, mode="w") as tf:
+                    for item in src.rglob("*"):
+                        tf.add(item, arcname=str(item.relative_to(src)).replace("\\", "/"))
+                proc = subprocess.run(
+                    [
+                        "docker",
+                        "exec",
+                        "-i",
+                        container_id,
+                        "sh",
+                        "-c",
+                        'mkdir -p "$1" && tar -xf - -C "$1"',
+                        "_",
+                        container_path,
+                    ],
+                    input=buf.getvalue(),
+                    capture_output=True,
+                    timeout=30,
+                    check=False,
+                )
+            else:
+                proc = subprocess.run(
+                    [
+                        "docker",
+                        "exec",
+                        "-i",
+                        container_id,
+                        "sh",
+                        "-c",
+                        'mkdir -p "$(dirname "$1")" && cat > "$1"',
+                        "_",
+                        container_path,
+                    ],
+                    input=src.read_bytes(),
+                    capture_output=True,
+                    timeout=30,
+                    check=False,
+                )
+            if proc.returncode != 0:
+                stderr = proc.stderr.decode("utf-8", errors="replace").strip()
+                raise RuntimeError(
+                    f"Failed to stream '{local_path}' to '{container_id}:{container_path}': {stderr}"
+                )
+            return
+
         result = self._run(["docker", "cp", local_path, f"{container_id}:{container_path}"], 30)
         if result.returncode != 0:
             raise RuntimeError(
@@ -278,6 +340,15 @@ class SandboxLauncher:
 
     def copy_from_container(self, container_id: str, container_path: str, local_path: str) -> None:
         """Copy telemetry or artifacts out of the sandbox container."""
+        if self.config.read_only and self._run is _default_command_runner:
+            result = self._run(["docker", "exec", container_id, "cat", container_path], 30)
+            if result.returncode != 0:
+                raise RuntimeError(
+                    f"Failed to read '{container_id}:{container_path}' to '{local_path}': {result.stderr.strip()}"
+                )
+            Path(local_path).write_text(result.stdout, encoding="utf-8")
+            return
+
         result = self._run(["docker", "cp", f"{container_id}:{container_path}", local_path], 30)
         if result.returncode != 0:
             raise RuntimeError(
