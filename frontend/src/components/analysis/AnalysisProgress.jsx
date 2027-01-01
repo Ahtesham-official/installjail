@@ -15,7 +15,7 @@ export default function AnalysisProgress() {
           <progress aria-label="Analysis progress" max="100" value={job.progress} className="mt-2 w-full accent-[#354B3D]" />
         </>}
         {job && <p className="mt-2 break-all">Job {job.job_id}</p>}
-        {job?.status === 'QUEUED' && <p>Waiting for a worker. You can return through History.</p>}
+        {job?.status === 'QUEUED' && <p>Waiting for a SandboxWorker. Registry jobs cannot complete without one; upload a package.json or archive for backend analysis instead. You can return through History.</p>}
         {job?.error && <p className="mt-2 break-words">{job.error}</p>}
         {job && !job.report && !isActive(job.status) && <p>No report was returned.</p>}
       </div>

@@ -1,6 +1,6 @@
 ﻿# InstallJail backend
 
-FastAPI owns the SQLite database, private upload store, job workers and report files. The official Python MCP SDK provides a separate stdio process that forwards typed requests to this one API over loopback. Both clients see the same jobs. Uploads use the configured direct adapters, which default to mocks. Registry requests always wait for an external SandboxWorker. Mock results provide no safety assurance.
+FastAPI owns the SQLite database, private upload store, job workers and report files. The official Python MCP SDK provides a separate stdio process that forwards typed requests to this one API over loopback. Both clients see the same jobs. Uploads use the configured direct adapters, which default to mocks. Registry requests always wait for an external SandboxWorker. Uploads resolve transitive dependencies from package-lock.json when present. Mock results provide no safety assurance.
 
 ## Windows PowerShell
 

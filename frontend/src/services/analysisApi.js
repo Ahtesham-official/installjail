@@ -1,8 +1,8 @@
-export const MVP_API_TOKEN = 'a59308707e2fea6ba7f2bd68a9927950'
-export const API_ROOT = 'https://installjail.onrender.com/api/v1'
+export const API_ROOT = import.meta.env?.VITE_API_URL ?? 'https://installjail.onrender.com/api/v1'
 export const isActive = status => status === 'QUEUED' || status === 'RUNNING'
 
-export function createAnalysisApi(token = MVP_API_TOKEN) {
+export function createAnalysisApi(token) {
+  if (!token) throw new Error('An API token is required.')
   async function request(path, signal, body) {
     const headers = { Authorization: 'Bearer ' + token }
     const multipart = body instanceof FormData

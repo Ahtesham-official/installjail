@@ -79,9 +79,9 @@ Pass an AbortController signal and abort on unmount or a new search. Aborting po
 
 ## Ahtesham · risk engine
 
-Backend entry point `app.services.risk_engine_service.analyze(path: Path, fmt: str, c: Settings) -> Risk` receives a private UUID path. Set RISK_ENGINE_MODE=real and restart from backend in this checkout. The standard-library module also exposes analyze_package(path), but the adapter uses `risk_engine.analyze_package_json(text, osv_enabled=False)` to avoid host directory and lockfile lookups. It selects package.json at root or a single one-level wrapper. Packages without a usable npm manifest cannot receive a real scan. Wheel storage does not imply Python ecosystem support.
+Backend entry point `app.services.risk_engine_service.analyze(path: Path, fmt: str, c: Settings) -> Risk` receives a private UUID path. Set RISK_ENGINE_MODE=real and restart from backend in this checkout. The adapter validates the upload, materializes it in a private temp directory, and calls `risk_engine.analyze_package_json(text, package_root=..., osv_enabled=False)` so `package-lock.json` is used when present. It does not read host paths. It selects package.json at root or a single one-level wrapper. Packages without a usable npm manifest cannot receive a real scan. Wheel storage does not imply Python ecosystem support.
 
-The engine owns scoring, severity weights, caps and penalties. The adapter copies risk.score and risk.level, suspicious_scripts.findings, recommendation, analysis warnings, limitations and completeness evidence. An incomplete engine result maps to partial. No online vulnerability or lockfile coverage is claimed. Run `python -m pytest tests/test_integration.py` in the environment. Agree on dependency disclosure and lockfile handling before enabling online checks.
+The engine owns scoring, severity weights, caps and penalties. The adapter copies risk.score and risk.level, suspicious_scripts.findings, recommendation, analysis warnings, limitations and completeness evidence. An incomplete engine result maps to partial. No online vulnerability coverage is claimed; lockfile coverage is local and limited to uploaded archives. Run `python -m pytest tests/test_integration.py` in the environment. Agree on dependency disclosure and lockfile handling before enabling online checks.
 
 ## Tanya · sandbox
 

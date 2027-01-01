@@ -1,3 +1,4 @@
+import tempfile
 from pathlib import Path
 
 from ..core.config import Mode, Settings
@@ -25,10 +26,20 @@ def analyze(path: Path, fmt: str, c: Settings) -> Risk:
         )
     from risk_engine import analyze_package_json
 
-    text, _ = inspect_package(path, fmt, c)
-    if not text:
-        raise ValueError("npm manifest required")
-    data = analyze_package_json(text, osv_enabled=False)
+    # Materialize the validated archive in a private temp directory so the risk
+    # engine can resolve transitive dependencies from the archive's lockfile.
+    # The temp tree contains only archive entries, never host paths.
+    with tempfile.TemporaryDirectory(prefix="installjail-risk-") as tmp:
+        root_dir = Path(tmp)
+        text, root = inspect_package(path, fmt, c, dest=root_dir)
+        if not text:
+            raise ValueError("npm manifest required")
+        package_root = root_dir / Path(root).parent if root else None
+        data = analyze_package_json(
+            text,
+            package_root=str(package_root) if package_root else None,
+            osv_enabled=False,
+        )
     analysis = data["analysis"]
     score = data["risk"]
     status = analysis["status"]
